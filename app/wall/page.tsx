@@ -10,6 +10,11 @@ import { CountUp, Typewriter, confettiBurst } from "@/components/fx";
 import type { Post } from "@/lib/types";
 
 const byHype = (a: Post, b: Post) => b.hype_count - a.hype_count || a.created_at.localeCompare(b.created_at);
+const isBoosted = (p: Post, now: number) => !!p.boosted_until && new Date(p.boosted_until).getTime() > now;
+const boostLeft = (p: Post, now: number) => {
+  const ms = Math.max(0, new Date(p.boosted_until!).getTime() - now);
+  return `${Math.floor(ms / 60000)}:${Math.floor((ms % 60000) / 1000).toString().padStart(2, "0")}`;
+};
 const spring = { type: "spring" as const, stiffness: 300, damping: 26 };
 
 export default function WallPage() {
@@ -25,7 +30,7 @@ export default function WallPage() {
   useEffect(() => {
     setPostUrl(`${window.location.origin}/post`);
     setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 5000);
+    const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -46,7 +51,7 @@ export default function WallPage() {
       lastTop.current = id;
       return;
     }
-    if (id && id !== lastTop.current && spotlight && spotlight.hype_count > 0) {
+    if (id && id !== lastTop.current && spotlight && (spotlight.hype_count > 0 || isBoosted(spotlight, Date.now()))) {
       confettiBurst({ big: true });
       setCrown(spotlight);
       const t = setTimeout(() => setCrown(null), 3500);
@@ -127,7 +132,7 @@ export default function WallPage() {
                       animate={{ y: [0, -4, 0] }}
                       transition={{ duration: 2, repeat: Infinity }}
                     >
-                      👑 Most hyped
+                      {isBoosted(spotlight, now) ? `⚡ Super Hyped · ${boostLeft(spotlight, now)}` : "👑 Most hyped"}
                     </motion.span>
                   </div>
                   <div className="space-y-2 p-6 pt-0">
@@ -181,7 +186,12 @@ export default function WallPage() {
                       transition={spring}
                       className="flex items-center gap-3"
                     >
-                      <span className="w-8 text-center text-2xl font-black">{["🥈", "🥉", "4", "5"][i]}</span>
+                      <span className="w-8 text-center text-2xl font-black">
+                        {(() => {
+                          const r = ranked.indexOf(p) + 1;
+                          return ["🥇", "🥈", "🥉"][r - 1] ?? r;
+                        })()}
+                      </span>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={p.image_url} alt="" className="h-10 w-10 rounded-full object-cover ring-2 ring-[#3ecf8e]/40" />
                       <span className="min-w-0 flex-1 truncate text-lg font-bold">{p.name}</span>
@@ -334,7 +344,7 @@ export default function WallPage() {
                   animate={{ scale: [1, 1.1, 1] }}
                   transition={{ duration: 0.6, repeat: Infinity }}
                 >
-                  👑 New #1!
+                  {isBoosted(crown, Date.now()) ? "⚡ Super Hype!" : "👑 New #1!"}
                 </motion.p>
                 <p className="text-6xl font-black">{crown.name}</p>
                 <p className="mt-1 text-2xl text-[#3ecf8e]">🔥 {crown.hype_count} hypes</p>

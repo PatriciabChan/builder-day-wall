@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
@@ -24,6 +24,69 @@ export default function PostPage() {
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"top" | "new">("top");
+  const [boostMsg, setBoostMsg] = useState<string | null>(null);
+  const [boosting, setBoosting] = useState(false);
+  const [clock, setClock] = useState(0);
+
+  // Ticks once a second for the boost countdown.
+  useEffect(() => {
+    setClock(Date.now());
+    const t = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Back from Stripe Checkout: verify the payment and apply the boost.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const boost = params.get("boost");
+    if (!boost) return;
+    window.history.replaceState(null, "", "/post");
+    if (boost === "cancelled") {
+      setBoostMsg("Super Hype cancelled. No charge 👍");
+      return;
+    }
+    const sessionId = params.get("session_id");
+    if (boost === "success" && sessionId) {
+      setBoostMsg("Confirming your Super Hype… ⚡");
+      fetch("/api/boost/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      })
+        .then((r) => r.json())
+        .then((j) => {
+          if (j.ok) {
+            setBoostMsg("⚡ SUPER HYPED! You're pinned to the spotlight for 5 minutes. Look up! 👀");
+            confettiBurst({ big: true });
+            vibrate([40, 60, 40, 60, 120]);
+          } else {
+            setBoostMsg("Payment received. Your boost will appear in a few seconds ⚡");
+          }
+        })
+        .catch(() => setBoostMsg("Payment received. Your boost will appear in a few seconds ⚡"));
+    }
+  }, []);
+
+  async function superHype(postId: string) {
+    setBoosting(true);
+    vibrate(15);
+    try {
+      const res = await fetch("/api/boost/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postId }),
+      });
+      const j = await res.json();
+      if (j.url) {
+        window.location.href = j.url;
+        return;
+      }
+      setBoostMsg(j.error ?? "Super Hype isn't available right now");
+    } catch {
+      setBoostMsg("Super Hype isn't available right now");
+    }
+    setBoosting(false);
+  }
   const fileRef = useRef<HTMLInputElement>(null);
 
   const myPost = posts.find((p) => p.user_id === userId);
@@ -116,6 +179,21 @@ export default function PostPage() {
           Snap a selfie, drop your one-line pitch and go live on the big screen. ✨
         </p>
 
+        <AnimatePresence>
+          {boostMsg && (
+            <motion.button
+              type="button"
+              onClick={() => setBoostMsg(null)}
+              initial={{ y: -20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: -20, opacity: 0 }}
+              className="mt-5 w-full rounded-2xl border border-[#a3e635]/60 bg-[#a3e635]/15 p-3 text-left text-sm font-semibold text-[#ecfccb]"
+            >
+              {boostMsg} <span className="float-right text-zinc-400">✕</span>
+            </motion.button>
+          )}
+        </AnimatePresence>
+
         {authError && (
           <p className="mt-5 rounded-2xl border border-red-500/40 bg-red-500/15 p-3 text-sm text-red-200">
             Sign-in failed: {authError}
@@ -151,6 +229,34 @@ export default function PostPage() {
                   </div>
                 </div>
               )}
+              {myPost && (() => {
+                const left = myPost.boosted_until ? new Date(myPost.boosted_until).getTime() - clock : 0;
+                if (clock && left > 0) {
+                  const m = Math.floor(left / 60000);
+                  const sec = Math.floor((left % 60000) / 1000).toString().padStart(2, "0");
+                  return (
+                    <motion.div
+                      className="mt-4 rounded-2xl bg-gradient-to-r from-[#3ecf8e] to-[#a3e635] p-3 font-black text-[#0a0f0c]"
+                      animate={{ scale: [1, 1.03, 1] }}
+                      transition={{ duration: 1, repeat: Infinity }}
+                    >
+                      ⚡ Pinned to the spotlight · {m}:{sec}
+                    </motion.div>
+                  );
+                }
+                return (
+                  <motion.button
+                    type="button"
+                    onClick={() => superHype(myPost.id)}
+                    disabled={boosting}
+                    whileTap={{ scale: 0.94 }}
+                    className="mt-4 w-full rounded-2xl border-2 border-[#a3e635] bg-[#a3e635]/10 py-3 font-black text-[#bef264] shadow-[0_0_30px_-8px_rgba(163,230,53,0.8)] disabled:opacity-50"
+                  >
+                    {boosting ? "Opening checkout…" : "⚡ Super Hype: pin me to the spotlight · S$1"}
+                    <span className="block text-xs font-semibold text-zinc-400">5 minutes on the big screen · Stripe test mode</span>
+                  </motion.button>
+                );
+              })()}
             </div>
           </motion.div>
         ) : (
