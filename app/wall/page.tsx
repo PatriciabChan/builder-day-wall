@@ -176,7 +176,7 @@ export default function WallPage() {
               <p className="mb-2 text-sm font-black uppercase tracking-[0.2em] text-[#6ee7b7]">Leaderboard</p>
               <ol className="space-y-2">
                 <AnimatePresence initial={false}>
-                  {runnersUp.map((p, i) => (
+                  {runnersUp.map((p) => (
                     <motion.li
                       key={p.id}
                       layout
