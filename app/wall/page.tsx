@@ -19,6 +19,8 @@ export default function WallPage() {
   const [postUrl, setPostUrl] = useState("");
   const [now, setNow] = useState(0);
   const [crown, setCrown] = useState<Post | null>(null);
+  const mosaicRef = useRef<HTMLElement>(null);
+  useAutoScroll(mosaicRef);
 
   useEffect(() => {
     setPostUrl(`${window.location.origin}/post`);
@@ -195,7 +197,11 @@ export default function WallPage() {
         </section>
 
         {/* Mosaic */}
-        <section className="relative min-h-0 flex-1 overflow-hidden">
+        <section
+          ref={mosaicRef}
+          className="bdw-noscrollbar relative min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl"
+          style={{ maskImage: "linear-gradient(to bottom, black 92%, transparent)" }}
+        >
           {spotlight && rest.length === 0 && (
             <motion.div
               className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-[2rem] border-2 border-dashed border-[#3ecf8e]/30 text-center"
@@ -218,7 +224,7 @@ export default function WallPage() {
               </motion.p>
             </motion.div>
           )}
-          <motion.div layout className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${tile}px, 1fr))` }}>
+          <motion.div layout className="grid gap-4 pb-16 pt-1" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${tile}px, 1fr))` }}>
             <AnimatePresence initial={false}>
               {rest.map((p, idx) => {
                 const isNew = newIds.has(p.id);
@@ -339,6 +345,58 @@ export default function WallPage() {
       </AnimatePresence>
     </main>
   );
+}
+
+/**
+ * Projector-friendly auto-scroll: drifts down slowly, pauses at the bottom,
+ * glides back to the top and repeats. Any manual scroll/touch pauses it for 8s.
+ */
+function useAutoScroll(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let pausedUntil = performance.now() + 3000;
+    let pos = el.scrollTop;
+    let raf = 0;
+    let last = performance.now();
+    const pause = (ms = 8000) => {
+      pausedUntil = performance.now() + ms;
+    };
+    const onUser = () => pause();
+    el.addEventListener("wheel", onUser, { passive: true });
+    el.addEventListener("touchstart", onUser, { passive: true });
+    el.addEventListener("mousedown", onUser);
+    window.addEventListener("keydown", onUser);
+
+    const tick = (t: number) => {
+      const dt = Math.min(64, t - last);
+      last = t;
+      const max = el.scrollHeight - el.clientHeight;
+      if (t < pausedUntil || max <= 4) {
+        pos = el.scrollTop; // follow manual scrolling
+      } else if (el.scrollTop >= max - 2) {
+        pause(3500); // linger at the bottom…
+        setTimeout(() => {
+          el.scrollTo({ top: 0, behavior: "smooth" }); // …then glide back up
+          pos = 0;
+          pause(4000);
+        }, 3000);
+      } else {
+        pos += dt * 0.03; // ~30px per second
+        el.scrollTop = pos;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener("wheel", onUser);
+      el.removeEventListener("touchstart", onUser);
+      el.removeEventListener("mousedown", onUser);
+      window.removeEventListener("keydown", onUser);
+    };
+  }, [ref]);
 }
 
 function ActivityToast({ e }: { e: LiveEvent }) {

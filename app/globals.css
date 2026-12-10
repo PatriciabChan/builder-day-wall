@@ -196,3 +196,6 @@ input.bdw-input:focus {
 }
 .bdw-kenburns { animation: bdw-kenburns 12s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .bdw-kenburns { animation: none; } }
+
+.bdw-noscrollbar { scrollbar-width: none; }
+.bdw-noscrollbar::-webkit-scrollbar { display: none; }
