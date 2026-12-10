@@ -1,7 +1,16 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Post } from "@/lib/types";
+
+export type LiveEvent = {
+  id: string;
+  kind: "join" | "hype" | "caption";
+  postId: string;
+  name: string;
+  image: string;
+  count?: number;
+};
 
 // Live list of posts + which ones the current user has hyped.
 export function useLivePosts(userId: string | null) {
@@ -10,6 +19,14 @@ export function useLivePosts(userId: string | null) {
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [myHypes, setMyHypes] = useState<Set<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
+  // Live activity: hype bumps per post (for flame bursts) + a feed of recent events.
+  const [bumps, setBumps] = useState<Record<string, number>>({});
+  const [events, setEvents] = useState<LiveEvent[]>([]);
+  const postsRef = useRef<Post[]>([]);
+  postsRef.current = posts;
+  const pushEvent = useCallback((e: Omit<LiveEvent, "id">) => {
+    setEvents((prev) => [{ ...e, id: `${Date.now()}-${Math.random()}` }, ...prev].slice(0, 5));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -33,11 +50,20 @@ export function useLivePosts(userId: string | null) {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, ({ new: row }) => {
         const p = row as Post;
         setPosts((prev) => (prev.some((x) => x.id === p.id) ? prev : [p, ...prev]));
+        pushEvent({ kind: "join", postId: p.id, name: p.name, image: p.image_url });
         setNewIds((prev) => new Set(prev).add(p.id));
         setTimeout(() => setNewIds((prev) => { const n = new Set(prev); n.delete(p.id); return n; }), 4000);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "posts" }, ({ new: row }) => {
         const p = row as Post;
+        const before = postsRef.current.find((x) => x.id === p.id);
+        if (before && p.hype_count > before.hype_count) {
+          setBumps((b) => ({ ...b, [p.id]: (b[p.id] ?? 0) + 1 }));
+          pushEvent({ kind: "hype", postId: p.id, name: p.name, image: p.image_url, count: p.hype_count });
+        }
+        if (before && p.caption && !before.caption) {
+          pushEvent({ kind: "caption", postId: p.id, name: p.name, image: p.image_url });
+        }
         setPosts((prev) => prev.map((x) => (x.id === p.id ? { ...x, ...p } : x)));
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "posts" }, ({ old }) => {
@@ -49,7 +75,7 @@ export function useLivePosts(userId: string | null) {
       active = false;
       supabase.removeChannel(channel);
     };
-  }, [supabase]);
+  }, [supabase, pushEvent]);
 
   useEffect(() => {
     if (!userId) return;
@@ -78,5 +104,5 @@ export function useLivePosts(userId: string | null) {
     [supabase, userId, myHypes],
   );
 
-  return { posts, newIds, myHypes, toggleHype, loaded };
+  return { posts, newIds, myHypes, toggleHype, loaded, bumps, events };
 }

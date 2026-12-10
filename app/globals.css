@@ -66,3 +66,133 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ───────── Builder Day Wall theme (Supabase green) ───────── */
+:root {
+  --sb: #3ecf8e;
+  --sb-light: #6ee7b7;
+  --sb-dark: #24b47e;
+  --ink: #0a0f0c;
+}
+
+.bdw-bg {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgba(62, 207, 142, 0.28), transparent 60%),
+    radial-gradient(50rem 35rem at 110% 10%, rgba(16, 185, 129, 0.18), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 120%, rgba(163, 230, 53, 0.12), transparent 60%);
+  color: #fff;
+}
+.bdw-grid {
+  background-image:
+    linear-gradient(rgba(62, 207, 142, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(62, 207, 142, 0.07) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+.bdw-text-gradient {
+  background: linear-gradient(90deg, #3ecf8e, #a7f3d0, #3ecf8e, #bef264, #3ecf8e);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bdw-shift 8s linear infinite;
+}
+@keyframes bdw-shift {
+  to { background-position: 300% 0; }
+}
+
+.bdw-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(62, 207, 142, 0.18);
+  backdrop-filter: blur(12px);
+}
+
+/* Animated glowing border (spotlight, selfie box) */
+.bdw-ring {
+  position: relative;
+  isolation: isolate;
+}
+.bdw-ring::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(from var(--bdw-angle), #3ecf8e, #bef264, #22d3ee, #3ecf8e);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: bdw-spin 4s linear infinite;
+  z-index: 1;
+  pointer-events: none;
+}
+@property --bdw-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes bdw-spin {
+  to { --bdw-angle: 360deg; }
+}
+
+.bdw-btn {
+  background: linear-gradient(135deg, #3ecf8e 0%, #34d399 45%, #a3e635 100%);
+  box-shadow: 0 10px 40px -10px rgba(62, 207, 142, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  position: relative;
+  overflow: hidden;
+}
+.bdw-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: bdw-shimmer 2.8s ease-in-out infinite;
+}
+@keyframes bdw-shimmer {
+  60%, 100% { transform: translateX(100%); }
+}
+
+.bdw-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.5;
+  animation: bdw-float 14s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes bdw-float {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(40px, -60px) scale(1.15); }
+}
+
+@keyframes bdw-pop {
+  0% { transform: scale(0.4) rotate(-6deg); opacity: 0; }
+  60% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+.bdw-pop { animation: bdw-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+@keyframes bdw-burst {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+.bdw-burst { animation: bdw-burst 0.35s ease-out; }
+
+input.bdw-input:focus {
+  box-shadow: 0 0 0 4px rgba(62, 207, 142, 0.2), 0 0 30px -6px rgba(62, 207, 142, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bdw-text-gradient, .bdw-ring::before, .bdw-btn::after, .bdw-blob { animation: none; }
+}
+
+@keyframes bdw-kenburns {
+  0% { transform: scale(1) translate(0, 0); }
+  100% { transform: scale(1.12) translate(-2%, -2%); }
+}
+.bdw-kenburns { animation: bdw-kenburns 12s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .bdw-kenburns { animation: none; } }

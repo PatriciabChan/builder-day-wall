@@ -1,23 +1,46 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence } from "motion/react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
 import { useAnonUser } from "@/hooks/use-anon-user";
 import { useLivePosts } from "@/hooks/use-live-posts";
 import { HypeButton } from "@/components/hype-button";
+import { cn } from "@/lib/utils";
+import { CountUp, Typewriter, confettiBurst, vibrate } from "@/components/fx";
+
+const rise = {
+  hidden: { opacity: 0, y: 24 },
+  show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } },
+};
 
 export default function PostPage() {
   const { userId, error: authError } = useAnonUser();
-  const { posts, myHypes, toggleHype } = useLivePosts(userId);
+  const { posts, myHypes, toggleHype, bumps } = useLivePosts(userId);
   const [name, setName] = useState("");
   const [pitch, setPitch] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"top" | "new">("top");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const myPost = posts.find((p) => p.user_id === userId);
+  const sorted = useMemo(
+    () =>
+      tab === "new"
+        ? posts
+        : [...posts].sort((a, b) => b.hype_count - a.hype_count || a.created_at.localeCompare(b.created_at)),
+    [posts, tab],
+  );
+  const rankOf = useMemo(() => {
+    const m = new Map<string, number>();
+    [...posts]
+      .sort((a, b) => b.hype_count - a.hype_count || a.created_at.localeCompare(b.created_at))
+      .forEach((p, i) => m.set(p.id, i + 1));
+    return m;
+  }, [posts]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,44 +70,134 @@ export default function PostPage() {
         keepalive: true,
       }).catch(() => {});
       setStatus("done");
+      vibrate([30, 50, 30, 50, 80]);
+      confettiBurst({ big: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setStatus("idle");
     }
   }
 
-  return (
-    <main className="min-h-dvh bg-zinc-950 text-white">
-      <div className="mx-auto max-w-md px-4 py-6">
-        <h1 className="text-3xl font-black tracking-tight">
-          Builder Day <span className="text-emerald-400">Wall</span> 🧱
-        </h1>
-        <p className="mt-1 text-sm text-zinc-400">Supabase Builder Day Singapore — show the room what you&apos;re building.</p>
+  const ready = !!userId && !!file && !!name.trim() && !!pitch.trim();
 
-        {authError && <p className="mt-4 rounded bg-red-500/20 p-3 text-sm text-red-300">Sign-in failed: {authError}</p>}
+  return (
+    <main className="bdw-bg relative min-h-dvh overflow-x-hidden">
+      <div className="bdw-grid pointer-events-none absolute inset-x-0 top-0 h-[600px]" />
+      <div className="bdw-blob -left-20 top-10 h-64 w-64 bg-[#3ecf8e]" />
+      <div className="bdw-blob -right-24 top-80 h-72 w-72 bg-[#a3e635]/60" style={{ animationDelay: "-6s" }} />
+
+      <div className="relative mx-auto max-w-md px-5 pb-16 pt-8">
+        {/* Hero */}
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#3ecf8e]/40 bg-[#3ecf8e]/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#6ee7b7]">
+          <span>⚡</span> Supabase Builder Day · SG
+        </div>
+        <h1 className="mt-4 text-5xl font-black leading-[0.95] tracking-tight">
+          {"Builder Day".split("").map((ch, i) => (
+            <motion.span
+              key={i}
+              className="inline-block"
+              initial={{ y: 40, opacity: 0, rotate: 10 }}
+              animate={{ y: 0, opacity: 1, rotate: 0 }}
+              transition={{ delay: i * 0.035, type: "spring", stiffness: 400, damping: 18 }}
+            >
+              {ch === " " ? "\u00a0" : ch}
+            </motion.span>
+          ))}{" "}
+          <motion.span
+            className="bdw-text-gradient inline-block"
+            initial={{ scale: 0, rotate: -15 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ delay: 0.45, type: "spring", stiffness: 300, damping: 10 }}
+          >
+            Wall
+          </motion.span>
+        </h1>
+        <p className="mt-3 text-base text-zinc-300">
+          Snap a selfie, drop your one-line pitch and go live on the big screen. ✨
+        </p>
+
+        {authError && (
+          <p className="mt-5 rounded-2xl border border-red-500/40 bg-red-500/15 p-3 text-sm text-red-200">
+            Sign-in failed: {authError}
+          </p>
+        )}
 
         {status === "done" || myPost ? (
-          <div className="mt-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-center">
-            <p className="text-lg font-bold">You&apos;re on the wall! 🎉</p>
-            <p className="text-sm text-zinc-300">Now go hype other builders below 👇</p>
-          </div>
+          <motion.div
+            className="bdw-ring mt-8 rounded-3xl"
+            initial={{ scale: 0.5, opacity: 0, rotate: -4 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            transition={{ type: "spring", stiffness: 260, damping: 14 }}
+          >
+            <div className="rounded-3xl bg-[#0f1a14] p-6 text-center">
+              <motion.div
+                className="text-6xl"
+                animate={{ rotate: [0, -15, 15, -10, 10, 0], scale: [1, 1.2, 1] }}
+                transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 1.5 }}
+              >
+                🎉
+              </motion.div>
+              <p className="mt-2 text-2xl font-black">You&apos;re on the wall!</p>
+              <p className="mt-1 text-zinc-300">Look up at the screen 👀 then hype other builders below.</p>
+              {myPost && (
+                <div className="mt-5 flex items-center gap-3 rounded-2xl bg-black/40 p-3 text-left">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={myPost.image_url} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-bold">{myPost.name}</p>
+                    <p className="text-sm text-[#6ee7b7]">
+                      Rank #<CountUp value={rankOf.get(myPost.id) ?? 0} /> · 🔥 <CountUp value={myPost.hype_count} /> hype{myPost.hype_count === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
         ) : (
-          <form onSubmit={submit} className="mt-6 space-y-4">
-            <button
+          <motion.form
+            onSubmit={submit}
+            className="mt-8 space-y-4"
+            initial="hidden"
+            animate="show"
+            variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08, delayChildren: 0.3 } } }}
+          >
+            <motion.button
+              variants={rise}
+              whileTap={{ scale: 0.96 }}
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-zinc-700 bg-zinc-900"
+              className={cn(
+                "group relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-3xl bg-[#0f1a14] transition active:scale-[0.98]",
+                preview ? "bdw-ring" : "border-2 border-dashed border-[#3ecf8e]/50",
+              )}
             >
               {preview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={preview} alt="Your selfie" className="h-full w-full object-cover" />
+                <>
+                  { }
+                  <motion.img
+                    key={preview}
+                    src={preview}
+                    alt="Your selfie"
+                    className="h-full w-full rounded-3xl object-cover"
+                    initial={{ scale: 1.4, opacity: 0, filter: "blur(12px)" }}
+                    animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }}
+                    transition={{ duration: 0.6, ease: "easeOut" }}
+                  />
+                  <span className="absolute bottom-3 rounded-full bg-black/70 px-4 py-1.5 text-sm font-semibold backdrop-blur">
+                    🔄 Retake
+                  </span>
+                </>
               ) : (
-                <span className="text-center text-zinc-400">
-                  <span className="block text-5xl">📸</span>
-                  Tap to snap a selfie
+                <span className="flex flex-col items-center gap-4 text-center">
+                  <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-[#3ecf8e] to-[#a3e635] text-5xl shadow-[0_0_50px_rgba(62,207,142,0.6)]">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-[#3ecf8e]/30" />
+                    📸
+                  </span>
+                  <span className="text-xl font-bold">Tap to snap a selfie</span>
+                  <span className="text-sm text-zinc-400">Big smile, builder 😁</span>
                 </span>
               )}
-            </button>
+            </motion.button>
             <input
               ref={fileRef}
               type="file"
@@ -95,60 +208,181 @@ export default function PostPage() {
                 const f = e.target.files?.[0] ?? null;
                 setFile(f);
                 setPreview(f ? URL.createObjectURL(f) : null);
+                if (f) vibrate(20);
               }}
             />
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={40}
-              required
-              placeholder="Your name"
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-lg outline-none focus:border-emerald-400"
-            />
-            <div>
+
+            <motion.label variants={rise} className="block">
+              <span className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[#6ee7b7]">Your name</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={40}
+                required
+                placeholder="e.g. Pat"
+                className="bdw-input w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 text-lg outline-none transition placeholder:text-zinc-500 focus:border-[#3ecf8e]"
+              />
+            </motion.label>
+            <motion.label variants={rise} className="block">
+              <span className="mb-1.5 flex justify-between text-xs font-bold uppercase tracking-widest text-[#6ee7b7]">
+                What are you building?
+                <span className={cn("tabular-nums", pitch.length > 90 ? "text-amber-300" : "text-zinc-500")}>
+                  {pitch.length}/100
+                </span>
+              </span>
               <input
                 value={pitch}
                 onChange={(e) => setPitch(e.target.value)}
                 maxLength={100}
                 required
-                placeholder="What are you building? (one line)"
-                className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-lg outline-none focus:border-emerald-400"
+                placeholder="A live wall that hypes every builder 🔥"
+                className="bdw-input w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 text-lg outline-none transition placeholder:text-zinc-500 focus:border-[#3ecf8e]"
               />
-              <p className="mt-1 text-right text-xs text-zinc-500">{pitch.length}/100</p>
-            </div>
-            {error && <p className="text-sm text-red-400">{error}</p>}
-            <button
+              <span className="mt-2 block h-1 overflow-hidden rounded-full bg-white/10">
+                <motion.span
+                  className="block h-full rounded-full bg-gradient-to-r from-[#3ecf8e] to-[#a3e635]"
+                  animate={{ width: `${pitch.length}%`, backgroundColor: pitch.length > 90 ? "#fbbf24" : "#3ecf8e" }}
+                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                />
+              </span>
+            </motion.label>
+
+            <AnimatePresence>
+              {error && (
+                <motion.p
+                  initial={{ x: 0, opacity: 0 }}
+                  animate={{ x: [0, -10, 10, -6, 6, 0], opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="rounded-xl bg-red-500/15 p-3 text-sm text-red-200"
+                >
+                  {error}
+                </motion.p>
+              )}
+            </AnimatePresence>
+
+            <motion.button
+              variants={rise}
               type="submit"
-              disabled={!userId || !file || !name.trim() || !pitch.trim() || status === "sending"}
-              className="w-full rounded-xl bg-emerald-500 py-4 text-lg font-black text-black transition active:scale-95 disabled:opacity-40"
+              disabled={!ready || status === "sending"}
+              whileTap={{ scale: 0.92 }}
+              animate={ready && status !== "sending" ? { scale: [1, 1.03, 1] } : { scale: 1 }}
+              transition={ready ? { duration: 1.4, repeat: Infinity } : undefined}
+              className="bdw-btn w-full rounded-2xl py-4 text-xl font-black text-[#0a0f0c] disabled:opacity-40 disabled:shadow-none"
             >
-              {status === "sending" ? "Posting…" : "Post to the wall 🚀"}
-            </button>
-          </form>
+              {status === "sending" ? (
+                <span className="inline-flex items-center gap-2">
+                  Launching
+                  <motion.span
+                    className="inline-block"
+                    animate={{ y: [0, -6, 0], rotate: [0, -10, 0] }}
+                    transition={{ duration: 0.5, repeat: Infinity }}
+                  >
+                    🚀
+                  </motion.span>
+                </span>
+              ) : (
+                "Post to the wall 🚀"
+              )}
+            </motion.button>
+          </motion.form>
         )}
 
-        <h2 className="mt-10 mb-3 text-xl font-bold">Hype the builders 🔥</h2>
-        <ul className="space-y-3">
-          {posts.map((p) => (
-            <li key={p.id} className="flex gap-3 rounded-2xl bg-zinc-900 p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.image_url} alt={p.name} loading="lazy" className="h-20 w-20 flex-none rounded-xl object-cover" />
-              <div className="min-w-0 flex-1">
-                <p className="font-bold">{p.name}</p>
-                <p className="text-sm text-zinc-300">{p.pitch}</p>
-                {p.caption && <p className="mt-1 text-xs italic text-emerald-300">{p.caption}</p>}
-              </div>
-              <div className="self-center">
+        {/* Feed */}
+        <div className="mt-12 flex items-end justify-between">
+          <h2 className="text-2xl font-black">
+            Hype the builders <span className="inline-block animate-bounce">🔥</span>
+          </h2>
+          <span className="text-sm font-semibold text-[#6ee7b7]"><CountUp value={posts.length} /> posted</span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-white/5 p-1 ring-1 ring-white/10">
+          {(["top", "new"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                setTab(t);
+                vibrate(8);
+              }}
+              className={cn(
+                "relative rounded-full py-2 text-sm font-bold transition-colors",
+                tab === t ? "text-[#0a0f0c]" : "text-zinc-300",
+              )}
+            >
+              {tab === t && (
+                <motion.span
+                  layoutId="tab-pill"
+                  className="absolute inset-0 rounded-full bg-[#3ecf8e] shadow-[0_0_20px_rgba(62,207,142,0.5)]"
+                  transition={{ type: "spring", stiffness: 500, damping: 35 }}
+                />
+              )}
+              <span className="relative">{t === "top" ? "🏆 Top" : "✨ Newest"}</span>
+            </button>
+          ))}
+        </div>
+
+        <ul className="mt-4 space-y-3">
+          <AnimatePresence initial={false}>
+          {sorted.map((p) => {
+            const rank = rankOf.get(p.id) ?? 0;
+            const mine = p.user_id === userId;
+            return (
+              <motion.li
+                key={p.id}
+                layout
+                initial={{ opacity: 0, y: -30, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -100 }}
+                transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                className={cn(
+                  "bdw-glass flex items-center gap-3 rounded-3xl p-3 transition",
+                  mine && "border-[#3ecf8e]/70 shadow-[0_0_30px_-8px_rgba(62,207,142,0.6)]",
+                )}
+              >
+                <div className="relative flex-none">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.image_url} alt={p.name} loading="lazy" className="h-20 w-20 rounded-2xl object-cover" />
+                  <AnimatePresence>
+                    {rank <= 3 && p.hype_count > 0 && (
+                      <motion.span
+                        key={rank}
+                        initial={{ scale: 0, rotate: -90 }}
+                        animate={{ scale: 1, rotate: 0 }}
+                        exit={{ scale: 0 }}
+                        transition={{ type: "spring", stiffness: 500, damping: 12 }}
+                        className="absolute -left-2 -top-2 text-2xl drop-shadow"
+                      >
+                        {["🥇", "🥈", "🥉"][rank - 1]}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold">
+                    {p.name} {mine && <span className="ml-1 rounded-full bg-[#3ecf8e]/20 px-2 py-0.5 text-[10px] font-black uppercase text-[#6ee7b7]">you</span>}
+                  </p>
+                  <p className="line-clamp-2 text-sm leading-snug text-zinc-300">{p.pitch}</p>
+                  {p.caption && <Typewriter text={`✨ ${p.caption}`} className="mt-1 line-clamp-2 text-xs font-medium italic text-[#6ee7b7]" />}
+                </div>
                 <HypeButton
                   count={p.hype_count}
                   active={myHypes.has(p.id)}
                   disabled={!userId}
                   onClick={() => toggleHype(p.id)}
+                  remoteBump={bumps[p.id] ?? 0}
                 />
-              </div>
+              </motion.li>
+            );
+          })}
+          </AnimatePresence>
+          {posts.length === 0 && (
+            <li className="rounded-3xl border border-dashed border-white/15 p-8 text-center text-zinc-400">
+              No posts yet. Be the first legend 🫡
             </li>
-          ))}
+          )}
         </ul>
+
+        <p className="mt-10 text-center text-xs text-zinc-500">
+          Built with <span className="font-bold text-[#3ecf8e]">Supabase</span> Auth · Storage · Realtime ⚡
+        </p>
       </div>
     </main>
   );
