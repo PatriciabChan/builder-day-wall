@@ -116,7 +116,7 @@ export default function WallPage() {
                 className="bdw-ring flex min-h-0 flex-1 rounded-[2rem] shadow-[0_0_80px_-10px_rgba(62,207,142,0.55)]"
               >
                 <div className="relative flex min-h-0 w-full flex-col overflow-hidden rounded-[2rem] bg-[#0f1a14]">
-                  <div className="relative min-h-0 flex-1 overflow-hidden">
+                  <div className="relative min-h-[50%] flex-1 overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={spotlight.image_url} alt={spotlight.name} className="bdw-kenburns absolute inset-0 h-full w-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0f1a14] via-transparent to-transparent" />
@@ -130,7 +130,7 @@ export default function WallPage() {
                   </div>
                   <div className="space-y-2 p-6 pt-0">
                     <div className="flex items-end justify-between gap-3">
-                      <p className="text-4xl font-black leading-tight">{spotlight.name}</p>
+                      <p className="line-clamp-2 min-w-0 break-words text-4xl font-black leading-tight">{spotlight.name}</p>
                       <HypeButton
                         size="lg"
                         count={spotlight.hype_count}
@@ -140,8 +140,8 @@ export default function WallPage() {
                         remoteBump={bumps[spotlight.id] ?? 0}
                       />
                     </div>
-                    <p className="text-2xl leading-snug text-zinc-100">{spotlight.pitch}</p>
-                    {spotlight.caption && <Typewriter text={`✨ ${spotlight.caption}`} className="text-xl font-semibold italic text-[#6ee7b7]" />}
+                    <p className="line-clamp-3 text-2xl leading-snug text-zinc-100">{spotlight.pitch}</p>
+                    {spotlight.caption && <Typewriter text={`✨ ${spotlight.caption}`} className="line-clamp-2 text-xl font-semibold italic text-[#6ee7b7]" />}
                   </div>
                 </div>
               </motion.div>
@@ -195,7 +195,29 @@ export default function WallPage() {
         </section>
 
         {/* Mosaic */}
-        <section className="min-h-0 flex-1 overflow-hidden">
+        <section className="relative min-h-0 flex-1 overflow-hidden">
+          {spotlight && rest.length === 0 && (
+            <motion.div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-[2rem] border-2 border-dashed border-[#3ecf8e]/30 text-center"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+            >
+              <motion.span className="text-8xl" animate={{ y: [0, -18, 0], rotate: [0, -8, 8, 0] }} transition={{ duration: 2, repeat: Infinity }}>
+                📸
+              </motion.span>
+              <p className="text-4xl font-black">Your face goes here next!</p>
+              <p className="text-2xl text-zinc-300">
+                Scan the QR · snap a selfie · pitch your build in one line
+              </p>
+              <motion.p
+                className="text-3xl font-black text-[#3ecf8e]"
+                animate={{ x: [0, 16, 0] }}
+                transition={{ duration: 1.2, repeat: Infinity }}
+              >
+                →
+              </motion.p>
+            </motion.div>
+          )}
           <motion.div layout className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${tile}px, 1fr))` }}>
             <AnimatePresence initial={false}>
               {rest.map((p, idx) => {
